@@ -20,6 +20,12 @@ CONFIG_PATH = ROOT / "config.json"
 M3U_URLS = [
     "https://iptv-org.github.io/iptv/countries/cn.m3u",
     "https://iptv-org.github.io/iptv/languages/zho.m3u",
+    "https://cdn.jsdelivr.net/gh/Fanmingming/Live@main/tv/m3u/index.m3u",
+    "https://cdn.jsdelivr.net/gh/Fanmingming/Live@main/tv/m3u/itv.m3u",
+    "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+    "https://cdn.jsdelivr.net/gh/best-fan/iptv-sources@main/cn_cctv.m3u8",
+    "https://cdn.jsdelivr.net/gh/best-fan/iptv-sources@main/cn_province.m3u8",
+    "https://cdn.jsdelivr.net/gh/WangMCweijia/m3u-auto@main/out/live.m3u",
 ]
 UA = "Mozilla/5.0 (Linux; Android 11; HeyingTV) AppleWebKit/537.36 Chrome/131 Safari/537.36"
 
@@ -168,22 +174,21 @@ def main():
         if good:
             fallbacks[channel_id] = good
 
-    # Keep prior fallbacks only if they were not re-tested this run (e.g., list
-    # outage); entries that were re-tested and failed are dropped so dead links
-    # do not accumulate forever.
+    # Curated/domestic fallbacks are validated from the operator's China-side
+    # network and may be unreachable from GitHub's US runner. Keep every prior
+    # fallback first; only append newly validated fallbacks into remaining slots.
     previous = old.get("fallbacks") if isinstance(old.get("fallbacks"), dict) else {}
-    tested_failed = set(urls) - valid
-    for channel_id, values in previous.items():
-        if channel_id not in CHANNEL_PATTERNS or not isinstance(values, list):
-            continue
-        kept = fallbacks.setdefault(channel_id, [])
-        for url in values:
-            if url in tested_failed or url in kept:
-                continue
-            if url in urls:
+    merged = {}
+    for channel_id in CHANNEL_PATTERNS:
+        kept = []
+        for url in list(previous.get(channel_id, []) or []) + list(fallbacks.get(channel_id, []) or []):
+            if not isinstance(url, str) or not url.startswith(("http://", "https://")) or url in kept:
                 continue
             if len(kept) < 4:
                 kept.append(url)
+        if kept:
+            merged[channel_id] = kept
+    fallbacks = merged
 
     config = {
         "version": int(datetime.datetime.now(datetime.timezone.utc).timestamp()),
