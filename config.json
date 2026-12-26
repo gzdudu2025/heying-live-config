@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "healthIntervalMinutes": 5,
+  "channels": [],
+  "fallbacks": {}
+}
